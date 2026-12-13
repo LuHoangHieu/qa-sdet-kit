@@ -1,0 +1,53 @@
+{
+  "comment": "Canonical npm scripts & engines templates per stack. Copy only the relevant stack block into your project's package.json (remove unused keys and comments).",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "shared_scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "playwright_ts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "test:list": "playwright test --list",
+    "report": "playwright show-report",
+    "report:allure": "allure generate allure-results --clean -o allure-report",
+    "report:allure:open": "allure open allure-report",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  },
+  "cypress_allure_ts": {
+    "test": "cypress run",
+    "test:smoke": "cypress run --spec \"cypress/e2e/smoke/**/*.cy.ts\"",
+    "test:open": "cypress open",
+    "cy:verify": "cypress verify",
+    "report:allure": "allure generate allure-results --clean -o allure-report",
+    "report:allure:open": "allure open allure-report",
+    "typecheck": "tsc -p cypress/tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  },
+  "appium_wdio_ts": {
+    "test:android": "wdio run ./config/wdio.android.conf.ts",
+    "test:ios": "wdio run ./config/wdio.ios.conf.ts",
+    "appium:drivers": "appium driver list --installed",
+    "report:allure": "allure generate allure-results --clean -o allure-report",
+    "report:allure:open": "allure open allure-report",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint tests/ config/",
+    "format:check": "prettier --check ."
+  },
+  "api_newman_playwright": {
+    "test:api": "playwright test --project=api",
+    "newman:smoke": "newman run collections/restful-booker.postman_collection.json -e environments/dev.postman_environment.json --reporters cli,junit --reporter-junit-export newman/results.xml",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  }
+}

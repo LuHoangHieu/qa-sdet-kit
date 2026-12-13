@@ -1,0 +1,13 @@
+{
+  "name": "qa-sdet-kit",
+  "displayName": "QA & SDET Mentor Kit",
+  "version": "2.1.0",
+  "description": "Full-lifecycle QA Senior/Lead & SDET plugin covering requirement analysis, test case design, risk-based release strategy, automation mentorship (Playwright, Cypress+Allure, Appium, Postman, CI/CD), and QA lead operations.",
+  "suggestedPrompts": [
+    "/qa-req-analyzer Analyze this PRD or running app, find gaps, draw Mermaid flow, and export .req.md",
+    "/qa-testcase-design Design prioritized BVA/EP/State test cases and an exploratory charter from .agents/qa-handoff/*.req.md",
+    "/qa-strategy-and-release Build a Risk Matrix and Go/No-Go Release Readiness Scorecard for this release",
+    "/qa-framework-mentor Build a Playwright + TypeScript framework from scratch using saucedemo.com",
+    "/qa-lead-ops Summarize QA metrics or create a 30-day Junior QA onboarding plan"
+  ]
+}
