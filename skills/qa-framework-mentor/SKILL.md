@@ -41,7 +41,7 @@ Work **one milestone at a time**, enforcing the **HARD STOP** gate after each st
 3. **Core Architecture & Auth/Data Strategy:** Build clean base layers (Page/Screen/Component Objects after real DOM/tree inspection, Custom Fixtures or Custom Commands, API Clients, independent Test Data helpers, `storageState` / `cy.session` auth reuse). **HARD STOP.**
 4. **First Runnable Suites, Edge Cases & Tags:** Implement Smoke + Core E2E / API tests covering both happy paths and critical edge cases (`@smoke`, `@regression`, `@api`), run locally, and verify stability (`--repeat-each=3`, `--list`, `tsc --noEmit`, lint, `prettier --check`). **HARD STOP.**
 5. **Reporting & CI/CD Pipeline:** Configure built-in HTML/Trace/Screenshot/Video failure artifacts (plus **Allure Report** when primary or selected) and add a GitHub Actions workflow (`.github/workflows/*.yml`) or declarative `Jenkinsfile` (including caching, concurrency control, and artifact upload). **HARD STOP.**
-6. **Review & Portfolio Readiness:** Run a final self-audit, verify `README.md` commands match reality, and confirm `.gitignore` blocks all secrets, `.env`, `.auth/`, and test artifacts before git push.
+6. **Review & Portfolio Readiness:** Run a final self-audit, verify `README.md` commands match reality, and confirm `.gitignore` blocks all secrets, `.env`, `.auth/`, and test artifacts before git push. If the user later asks to create/push a GitHub repo via `gh`, always pass a concise `--description` aligned with `README.md` (and never push without explicit user confirmation).
 
 ### Mode B: Review & Audit Existing Code
 When the user asks to review, refactor, or fix tests/framework structure:
