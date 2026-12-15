@@ -11,6 +11,7 @@ Use these templates when wiring QA suites into CI/CD pipelines.
   2. Set `timeout-minutes` on every job so hung browsers don't stall runners.
   3. Always upload reports/traces/screenshots on `if: ${{ !cancelled() }}` with explicit `retention-days`.
   4. Never hardcode credentials — reference `${{ secrets.X }}` (GitHub) or `credentials(...)` (Jenkins).
+  5. **Pinned GitHub Action Versions (No Downgrades):** Always use Node 24-compatible action tags (`actions/checkout@v6`, `actions/setup-node@v6`, `actions/cache@v5`, `actions/upload-artifact@v7`, `actions/download-artifact@v7`, `actions/setup-java@v6`, `cypress-io/github-action@v7`) — NEVER downgrade to `@v3` or `@v4` from memory (which triggers Node 20 deprecation annotations).
 
 ---
 
