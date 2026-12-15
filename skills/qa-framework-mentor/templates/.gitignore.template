@@ -1,10 +1,11 @@
+# Keep ONLY entries relevant to the chosen stack; remove unused stack sections.
 # Dependencies & Environment
 node_modules/
 .env
 .env.local
 .env.*.local
 
-# Auth & Test State
+# Auth & Test State (Playwright / Cypress)
 .auth/
 playwright/.auth/
 
@@ -14,16 +15,18 @@ playwright-report/
 blob-report/
 allure-results/
 allure-report/
+# Cypress-only (remove for Playwright/Appium-only repos):
 cypress/screenshots/
 cypress/videos/
 cypress/downloads/
+# Newman-only (remove for Playwright/Cypress-only repos):
 newman/
 screenshots/
 reports/
 *.webm
 *.zip
 
-# Mobile Binaries & Logs
+# Mobile Binaries & Logs (remove for Web/API-only repos)
 *.apk
 *.ipa
 *.log

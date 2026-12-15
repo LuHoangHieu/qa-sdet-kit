@@ -1,7 +1,7 @@
 # QA Project Context
 
 * **Project Name:** `<PROJECT_NAME>`
-* **Updated At:** `<YYYY-MM-DD>`
+* **Updated At:** `<YYYY-MM-DD>` *(use the actual current session date)*
 * **Maturity Level:** `<starter | team-ready>`
 
 ## Stack & Runtime Lock
@@ -26,6 +26,7 @@
 * **Open Report:** `<npm run report | npm run report:allure:open>`
 
 ## Completed Milestones
+<!-- Mark [x] ONLY when 100% of scoped items/TCs are implemented and verified (never check off planned-only items). -->
 * `[ ]` Milestone 1: Preflight & Stack Discovery
 * `[ ]` Milestone 2: Initialize & Project Hygiene
 * `[ ]` Milestone 3: Core Architecture & Auth/Data Strategy

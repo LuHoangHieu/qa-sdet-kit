@@ -5,13 +5,15 @@ Use these templates when wiring QA suites into CI/CD pipelines.
 ## 1. Fast-Feedback CI Strategy
 
 * **Every Push / PR:** Typecheck (`tsc --noEmit`), Lint (`eslint`), and fast `@smoke` / API suite.
-* **Merge to Main / Nightly:** Full `@regression` suite across browser matrix + non-blocking `@quarantine` job.
+* **Merge to Main / Nightly / Public Targets:** Full `@regression` suite across browser matrix + non-blocking `@quarantine` job. When testing external public sites (e.g. `automationexercise.com`), include `workflow_dispatch` / `schedule` triggers and note `503`/rate-limit burst risks on push/PR CI.
 * **Mandatory Guardrails:**
   1. Set `concurrency` (`cancel-in-progress: true`) so superseded pushes don't waste runner minutes.
   2. Set `timeout-minutes` on every job so hung browsers don't stall runners.
-  3. Always upload reports/traces/screenshots on `if: ${{ !cancelled() }}` with explicit `retention-days`.
-  4. Never hardcode credentials — reference `${{ secrets.X }}` (GitHub) or `credentials(...)` (Jenkins).
-  5. **Pinned GitHub Action Versions (No Downgrades):** Always use Node 24-compatible action tags (`actions/checkout@v6`, `actions/setup-node@v6`, `actions/cache@v5`, `actions/upload-artifact@v7`, `actions/download-artifact@v7`, `actions/setup-java@v6`, `cypress-io/github-action@v7`) — NEVER downgrade to `@v3` or `@v4` from memory (which triggers Node 20 deprecation annotations).
+  3. Always upload reports/traces/screenshots on `if: ${{ !cancelled() }}` (or `if: failure()` for `test-results/`) with explicit `retention-days` and `if-no-files-found: ignore` when a file may not exist on early static-check failures.
+  4. **GitHub Actions `if:` vs Step-Level `env:` Trap:** `if:` expressions evaluate **before** step-level `env:`. Never reference a step-level `env.X` inside that same step's `if:` — put `HAS_BASE_URL` in **job-level** `env:` (or check `vars.*` / prior step `outputs.*`).
+  5. **Local Target App in CI:** When CI must clone and boot a local target app (only if `BASE_URL` is not provided), pin a commit/tag (never unpinned `--depth 1` of moving `main` without reason), never swallow `npm ci` errors with `|| npm install`, and wait on the healthcheck URL before running tests.
+  6. Never hardcode credentials — reference `${{ secrets.X }}` (GitHub) or `credentials(...)` (Jenkins).
+  7. **Pinned GitHub Action Versions (No Downgrades):** Always use Node 24-compatible action tags (`actions/checkout@v6`, `actions/setup-node@v6`, `actions/cache@v5`, `actions/upload-artifact@v7`, `actions/download-artifact@v7`, `actions/setup-java@v6`, `cypress-io/github-action@v7`) — NEVER downgrade to `@v3` or `@v4` from memory (which triggers Node 20 deprecation annotations).
 
 ---
 
@@ -62,17 +64,28 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright tests
+        id: test
         env:
           BASE_URL: ${{ secrets.BASE_URL }}
         run: npx playwright test --project=chromium
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         with:
           name: playwright-report
           path: playwright-report/
+          if-no-files-found: ignore
           retention-days: 14
+
+      - name: Upload failure traces and screenshots
+        uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.outcome != 'skipped' }}
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 ```
 
 ### Option B: Sharded Matrix + Merged Report + Quarantine (Growing/Established Teams)
@@ -208,8 +221,8 @@ pipeline {
 
 * **GitHub Actions:** When `allure-playwright` or `allure-cypress` is enabled:
   1. If using Java-based `allure-commandline` (Allure 2) instead of Node-native `allure` (Allure 3), add `- uses: actions/setup-java@v6` (`distribution: 'temurin'`, `java-version: '17'`) before generating reports.
-  2. Run tests (produces `allure-results/`).
-  3. Run `npx allure generate allure-results --clean -o allure-report` with `if: ${{ !cancelled() }}`.
-  4. Upload `allure-report/` via `actions/upload-artifact@v7` (`retention-days: 14`) or publish to GitHub Pages.
+  2. Give the test step `id: test` and run tests (produces `allure-results/`).
+  3. Run `npx allure generate allure-results --clean -o allure-report` with `if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}` (prevents Allure from failing when `typecheck`/`lint` fails before tests even run).
+  4. Upload `allure-report/` via `actions/upload-artifact@v7` (`retention-days: 14`, `if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}`) or publish to GitHub Pages. Also upload `test-results/` on `if: ${{ failure() && steps.test.outcome != 'skipped' }}` (`if-no-files-found: ignore`) when `junit` / traces are enabled.
 * **Jenkins:** Install the **Allure Jenkins Plugin** and add inside `post { always { ... } }`:
   `allure includeProperties: false, jdk: '', results: [[path: 'allure-results']]`

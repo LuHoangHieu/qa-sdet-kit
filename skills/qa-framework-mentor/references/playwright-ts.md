@@ -48,13 +48,13 @@ project-root/
 import { defineConfig, devices, type ReporterDescription } from '@playwright/test';
 import dotenv from 'dotenv';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const isCI = !!process.env.CI;
 const isGitHubActions = !!process.env.GITHUB_ACTIONS;
 const isSharded = process.env.PLAYWRIGHT_SHARDED === 'true';
-const baseURL = process.env.BASE_URL ?? 'https://www.saucedemo.com';
-const apiBaseURL = process.env.API_BASE_URL ?? 'https://restful-booker.herokuapp.com';
+const baseURL = process.env.BASE_URL || 'https://www.saucedemo.com';
+const apiBaseURL = process.env.API_BASE_URL || 'https://restful-booker.herokuapp.com';
 
 const ciReporters: ReporterDescription[] = [
   ...(isSharded
@@ -87,7 +87,12 @@ export default defineConfig({
     {
       name: 'chromium',
       testIgnore: /api\//,
-      use: { ...devices['Desktop Chrome'], storageState: '.auth/user.json' },
+      use: {
+        ...devices['Desktop Chrome'],
+        // Never hardcode channel: 'chrome' — default to bundled Chromium so every clone works out of the box.
+        channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+        storageState: '.auth/user.json',
+      },
       dependencies: ['setup'],
     },
     {
@@ -153,7 +158,10 @@ export { expect } from '@playwright/test';
 ```
 
 * **Assertion rule:** Keep `expect(...)` calls inside `*.spec.ts`, NOT inside Page Object action methods. Use `test.step('...', async () => { ... })` to make Trace Viewer timelines readable.
+* **Assert Every Configured Option (Anti False-Green):** Whenever a test configures multiple UI options (e.g., `position: 'bottom-left'` and `type: 'success'`), assert every configured property rather than leaving options unverified.
+* **UI Component Libraries (Nebular / MUI / AntD):** Never use `.locator('...').nth(0)` / `.nth(1)` for form controls or un-exact `{ hasText: value }` substring matches on options/checkboxes; scope by parent label/field or use exact regex / `getByRole('option', { name: value, exact: true })`.
 * **Native dialog rule (`alert` / `confirm` / `prompt`):** Start `const dialogPromise = this.page.waitForEvent('dialog')` before triggering `const clickPromise = btn.click()`, `await dialogPromise`, call `dialog.accept()` / `dialog.dismiss()`, and `await clickPromise` afterwards (never `Promise.all([dialogPromise, clickPromise])`, which deadlocks because `click()` blocks until the dialog closes; keep branching in a private helper outside `test.step` to avoid `playwright/no-conditional-in-test`).
+* **Middle QA Portfolio Patterns (When Ready Beyond Starter):** Demonstrate **Network Interception / Mocking** (`await page.route('**/api/...', route => route.fulfill(...))` or `page.waitForResponse(...)` for error/empty-state UI tests) and **Cross-Browser Coverage** (`firefox` / `webkit` projects in `playwright.config.ts`).
 
 ## 4. Playwright-Specific Do / Don't List
 

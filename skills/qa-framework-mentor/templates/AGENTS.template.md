@@ -25,6 +25,7 @@ Every contributor and AI agent working in this repository MUST follow these rule
   * Authenticate once via `storageState` setup project (Playwright) or `cy.session(..., { validate })` (Cypress); never repeat full UI login in every spec.
 * **Secrets & Clean Git:**
   * Read credentials and URLs exclusively from `process.env` / Cypress `env` backed by local `.env` (never commit `.env`, `.auth/`, tokens, APKs, or generated reports).
+  * Keep edits local for user review — NEVER run `git commit` or `git push` automatically unless explicitly requested by the user.
 
 ## 4. Verification Gate (Mandatory Before Reporting Done)
 Run and verify all applicable checks before concluding:

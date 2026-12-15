@@ -8,7 +8,15 @@ Use this blueprint for standalone API test suites or hybrid API + UI testing.
 2. **Happy paths + Error paths:** Every tested endpoint needs valid cases **and** failure cases (`400` malformed input, `401/403` unauthorized/forbidden, `404` missing resource, `422` validation errors).
 3. **Zero hardcoded tokens:** Acquire auth tokens dynamically in setup/fixtures and store credentials in `.env` (git-ignored).
 4. **Clean up created test data:** Every `POST` test that mutates state should delete its record in teardown or use isolated per-test identifiers.
-5. **Unconditional header assertions:** Always assert `content-type` (and `cache-control` / rate-limit headers where applicable) directly — never hide header checks inside an `if (...)` branch that might be skipped.
+5. **Unconditional header assertions:** Always assert `content-type` (and `cache-control` / rate-limit headers where applicable) directly — never hide header checks inside an `if (...)` branch that might be skipped. When wrapping `APIRequestContext` or a custom `parseApiResponse()`, always expose `headers: Record<string, string>` on the parsed result.
+6. **Dual-status & semantic assertions:**
+   * For APIs returning `HTTP 200` with an embedded `responseCode` in the JSON body, always assert **both** `httpStatus` and `responseCode`.
+   * For search/filter endpoints, never stop at `items.length > 0` (false green if the endpoint returns an unfiltered default list) — verify returned items actually match the search keyword.
+   * Validate helpers/schemas across the **entire array** (`.every()` / `z.array(...)`), not just `items[0]`.
+7. **Strict payload types, anchored parsers & strict schemas:**
+   * Client methods accepting partial/negative payloads should use `Partial<T> | Record<string, string | undefined>` (union, not `&`, so typed interfaces without index signatures stay assignable) and strip `undefined` keys before sending `form`/`data`.
+   * Currency/value parsers must use anchored regexes (`^...$`) to reject negative numbers or noisy text (e.g. `"-500"`, `"Buy 2 Free"`).
+   * Avoid `.passthrough()` on Zod schemas where strict contract validation is expected.
 
 ---
 
@@ -95,7 +103,7 @@ import { test as base, request, type APIRequestContext } from '@playwright/test'
 
 export const test = base.extend<{ authApi: APIRequestContext }>({
   authApi: async ({ baseURL }, use) => {
-    const apiBaseURL = process.env.API_BASE_URL ?? baseURL;
+    const apiBaseURL = process.env.API_BASE_URL || baseURL;
     const loginCtx = await request.newContext({ baseURL: apiBaseURL });
     const res = await loginCtx.post('/auth', {
       data: {
@@ -130,13 +138,14 @@ export { expect } from '@playwright/test';
 ```
 
 ```typescript
-// Teardown pattern inside a mutating spec (clean up every POST record even on failure):
+// Teardown pattern inside a mutating spec (wrap create + assertions inside try/finally so failed assertions still clean up):
 test('create and delete booking @api', async ({ authApi }) => {
   let bookingId: number | undefined;
   try {
     const createRes = await authApi.post('/booking', { data: { /* payload */ } });
     expect(createRes.status()).toBe(200);
     bookingId = (await createRes.json()).bookingid;
+    // Assert response body and run subsequent lifecycle steps inside try { ... }
   } finally {
     if (bookingId) {
       await authApi.delete(`/booking/${bookingId}`);
@@ -145,6 +154,7 @@ test('create and delete booking @api', async ({ authApi }) => {
 });
 ```
 
+* **Fixture credential-mutation rule:** If a teardown fixture tracks created users by `{ email, password }` for cleanup, verify creation succeeded *before* pushing to the cleanup list — and if a test updates the user's `password` or `email`, update the tracker or handle cleanup inside the test so teardown does not fail with `404`.
 * **Schema Validation:** Prefer `zod` (`schema.safeParse(body)`) or `ajv` when installed; otherwise write a shared helper asserting the exact key set and field `typeof` values so missing or silently renamed fields fail immediately.
 * **Hybrid UI + API Pattern:** Seed prerequisites via API (`request.post(...)`) -> assert/test the UI journey -> delete created records via API in fixture teardown.
 

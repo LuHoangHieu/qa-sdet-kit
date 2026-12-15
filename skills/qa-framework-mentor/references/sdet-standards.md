@@ -23,13 +23,15 @@ Pick the most resilient semantic selector available:
 ## 2. Wait & Synchronization Policy
 
 * **ZERO arbitrary sleeps:** Never use `page.waitForTimeout(ms)`, `cy.wait(ms)`, `browser.pause(ms)`, or `Thread.sleep(ms)` as synchronization.
+* **No non-retrying count/text snapshots:** Never write `expect(await locator.count()).toBeGreaterThan(0)` — `.count()` is an instant snapshot that flakes before async UI renders. Use web-first auto-retrying assertions (`await expect(locator.first()).toBeVisible()` or `await expect(locator).not.toHaveCount(0)`).
 * Synchronize on **state**: web-first assertions (`expect(locator).toBeVisible()`, `.should('be.visible')`), specific network responses (`waitForResponse` / `cy.wait('@alias')`), or framework explicit waits (`waitForDisplayed`).
 
 ## 3. Test Isolation & Data Independence
 
 * Each test must run cleanly **alone, in any order, and in parallel** (`fullyParallel` / `--shard`).
 * Never share mutable module-level variables (`let createdId`) across independent `test()` / `it()` blocks.
-* Browser isolation does **not** isolate backend state: generate unique per-test IDs/emails (`Date.now()`, `crypto.randomUUID()`, `testInfo.testId`) and clean up created resources in fixture teardown / `afterEach`.
+* Browser isolation does **not** isolate backend state: generate unique per-test IDs/emails using `crypto.randomUUID()` or `testInfo.parallelIndex` (never short `Math.random().toString().slice(-4)` suffixes that collide under parallel workers), and clean up created resources in fixture teardown / `afterEach`.
+* **Setup & Teardown Integrity:** Assert that setup creation succeeded (`httpStatus`/`responseCode`) *before* pushing the resource to the teardown cleanup list; in inline lifecycle tests, place creation assertions *inside* `try { ... } finally { ... }` so a failed assertion still cleans up the created resource.
 * Reuse auth via session caching (`storageState` / `cy.session`) instead of repeating UI login in every test — unless the test specifically tests login.
 
 ## 4. Architecture: POM, Components & Assertion Boundaries
@@ -66,8 +68,8 @@ Pick the most resilient semantic selector available:
 
 Never finish bootstrapping a framework without these mandatory hygiene files:
 
-### A. `.gitignore` (Comprehensive Starter)
-Copy from [templates/.gitignore.template](../templates/.gitignore.template) and keep entries matching the chosen stack:
+### A. `.gitignore` (Stack-Pruned Starter)
+Copy from [templates/.gitignore.template](../templates/.gitignore.template) and **delete unused stack entries** (e.g., remove `cypress/*`, `newman/`, `*.apk`, `*.ipa` from Playwright-only repos):
 ```gitignore
 # Dependencies & Environment
 node_modules/
@@ -127,6 +129,7 @@ Enable strict typechecking, matching `moduleResolution` to each runner's executi
     "module": "CommonJS",
     "strict": true,
     "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noImplicitAny": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -137,7 +140,7 @@ Enable strict typechecking, matching `moduleResolution` to each runner's executi
   "include": ["**/*.ts"]
 }
 ```
-* **Playwright TS:** Use `"module": "CommonJS"` (or `"NodeNext"` if `"type": "module"` is set in `package.json`) with `"types": ["node"]`. Since Playwright strips types without type-checking, always run `npx tsc --noEmit`.
+* **Playwright TS:** Use `"module": "CommonJS"` (or `"NodeNext"` if `"type": "module"` is set in `package.json`) with `"types": ["node"]`. Since Playwright strips types without type-checking, always run `npx tsc --noEmit`. Also audit for dead `export type` definitions and unused `public` POM methods (`noUnusedLocals` does not flag exported symbols).
 * **Cypress TS (`cypress/tsconfig.json`):** Isolate Cypress inside `cypress/tsconfig.json` with `"types": ["cypress", "node"]`, `"module": "NodeNext"`, and `"moduleResolution": "NodeNext"` (or `"ESNext"` + `"bundler"` for Vite/Webpack apps) so subpath exports such as `allure-cypress/reporter` resolve without `TS2307`.
 * **Appium + WebdriverIO TS:** Use `"module": "NodeNext"`, `"moduleResolution": "NodeNext"` (or `"ESNext"` + `"bundler"` for native ESM) and `"types": ["node", "@wdio/globals/types", "@wdio/mocha-framework", "expect-webdriverio"]`.
 
@@ -158,14 +161,15 @@ Always scaffold repo files from the canonical templates in [templates/](../templ
 
 ## 8. Mode B: Audit & Code Review Checklist
 
-When reviewing existing tests, check all 6 dimensions and report as `[Severity: High | Medium | Low] File:Line — Issue — Why it matters — Concrete Fix`:
+When reviewing existing tests, check all 7 dimensions and report as `[Severity: High | Medium | Low] File:Line — Issue — Why it matters — Concrete Fix`:
 
-1. **Locator Stability:** Index XPath / deep CSS chains / un-exact ambiguous labels (`Score 0–1`), or unverified selectors guessed without DOM inspection.
-2. **Wait & Flakiness:** `waitForTimeout`, `cy.wait(ms)`, `sleep`, `networkidle` reliance, `force: true`.
-3. **Test Isolation:** Shared mutable state across tests, missing cleanup, missing per-worker uniqueness.
-4. **Design & Boundaries:** Assertions buried inside POMs, bloated God Page Objects, duplicated UI login instead of `storageState`/`cy.session`, `async/await` misuse in Cypress.
-5. **Config & Security:** Hardcoded credentials/tokens, missing `.gitignore` entries (`.auth/`, `.env`), missing `forbidOnly: !!process.env.CI`, committed `test.only` / `.skip` without ticket.
-6. **Coverage & Diagnostic Value:** Happy-path-only API tests (missing 4xx/error checks), weak assertions (`toBeTruthy()` instead of specific values/schemas), missing trace/screenshot on failure.
+1. **Locator Stability:** Index XPath / deep CSS chains / un-exact ambiguous labels (`Score 0–1`), `.nth()` on form controls, or unverified selectors guessed without DOM inspection.
+2. **Wait & Flakiness:** `waitForTimeout`, `cy.wait(ms)`, `sleep`, `networkidle` reliance, `force: true`, non-retrying `expect(await loc.count()).toBeGreaterThan(0)`.
+3. **Test Isolation:** Shared mutable state across tests, missing cleanup, missing per-worker uniqueness (`Math.random()` short suffixes), setup/create assertions outside `try/finally`.
+4. **Design & Boundaries:** Assertions buried inside POMs, bloated God Page Objects, duplicated UI login instead of `storageState`/`cy.session`, `async/await` misuse in Cypress, dead exports/methods.
+5. **Config & Security:** Hardcoded credentials/tokens, unpruned `.gitignore` or missing `.env`/`.auth/` entries, missing `forbidOnly: !!process.env.CI`, committed `test.only` / `.skip` without ticket, `??` on env vars.
+6. **Coverage & Diagnostic Value:** Happy-path-only API tests (missing 4xx/error checks), weak assertions (`toBeTruthy()`, `length > 0` without keyword match), unasserted UI options, missing trace/screenshot on failure.
+7. **CI/CD & Repo Readiness:** GitHub Actions `if:` referencing step-level `env:`, missing `steps.test.outcome != 'skipped'` on Allure/artifact steps, `README.md` <-> `package.json` script mismatch, `<REPO_URL>` / `file:///` / `C:\Users\` leaks, stale `Updated At` or open `CLR-*` / `Docs <-> Code` drift.
 
 **Required Verification Before Marking Done:**
 * Typecheck passes (`npx tsc --noEmit` or `npx tsc -p cypress/tsconfig.json --noEmit`)
